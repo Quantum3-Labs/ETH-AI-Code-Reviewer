@@ -142,3 +142,5 @@ MIT
 ## Team
 
 **Quantum3Labs** - AI/LLM solutions for blockchain ecosystems
+
+**Jomluz Tech Sdn. Bhd.** - Software engineering and blockchain development

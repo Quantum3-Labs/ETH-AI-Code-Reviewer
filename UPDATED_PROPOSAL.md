@@ -289,7 +289,11 @@ After initial delivery with Geth, the system can be extended to additional clien
 
 ## 10. Team
 
-**Quantum3Labs** specializes in AI/LLM solutions for blockchain ecosystems.
+**Quantum3Labs** - AI/LLM solutions for blockchain ecosystems
+
+**Jomluz Tech Sdn. Bhd.** - Software engineering and blockchain development
+
+### Quantum3Labs
 
 **Gian Marco Alarcon** - Full Stack Engineer | Blockchain Developer
 - Co-founder of Quantum3Labs
