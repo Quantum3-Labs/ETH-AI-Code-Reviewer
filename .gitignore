@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+.venv/
+.env
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# ChromaDB / Vector storage
+chroma_ethereum_rag/
+*.chroma
+
+# Model files (too large for git)
+*.bin
+*.gguf
+*.safetensors
+
+# Outputs
+outputs/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Repos (cloned during ingestion)
+repos/
+
+# Secrets
+.env
+*.key
+*.pem
+credentials.json
