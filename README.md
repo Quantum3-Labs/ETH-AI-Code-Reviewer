@@ -13,37 +13,7 @@ This system helps reduce manual effort in auditing Ethereum client code against 
 
 ## Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                      Data Ingestion Layer                       │
-│  Ethereum Specs (.md, .py)  │  Client Code (Geth - Go)          │
-└─────────────────────────────────────────────────────────────────┘
-                                │
-                                ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                   Tree-sitter Code Chunking                     │
-│  Python AST  │  Go AST  │  Markdown Headings                    │
-└─────────────────────────────────────────────────────────────────┘
-                                │
-                                ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                 ChromaDB Vector Storage (5 Collections)         │
-│  consensus_spec │ consensus_code │ execution_spec │             │
-│  execution_code │ geth_code                                     │
-└─────────────────────────────────────────────────────────────────┘
-                                │
-                                ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    Query & Retrieval Layer                      │
-│  Query Coordinator  │  Dual-Query Generation  │  RRF Fusion     │
-└─────────────────────────────────────────────────────────────────┘
-                                │
-                                ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                      Auditor Agent (LLM)                        │
-│  Decision  │  Risk Score  │  Findings  │  Suggested Tests       │
-└─────────────────────────────────────────────────────────────────┘
-```
+![architecture](./architecture.png)
 
 ## Key Features
 
