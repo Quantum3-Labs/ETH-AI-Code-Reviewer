@@ -238,7 +238,77 @@ After initial delivery with Geth, the system can be extended to additional clien
 
 ---
 
-## 11. References
+## 11. Comparison with Existing Solutions
+
+Our approach differs from existing tools like the [Ethereum Code Reviewer (ECR)](https://github.com/protocol-security/ethereum-code-reviewer) in several key architectural decisions:
+
+| Aspect | ECR | Our Proposal |
+|--------|-----|--------------|
+| **Code Chunking** | Text-based splitting | **AST-based tree-sitter** — keeps functions intact, +4-5% Recall improvement [13] |
+| **Retrieval Architecture** | Single embedding collection with doc lookup | **Dual-collection** (spec + client) with configurable balance |
+| **Query Strategy** | Direct code → LLM analysis | **Dual-query generation** — spec-focused + client-focused queries from same PR |
+| **Ranking** | Basic similarity search | **Importance scoring (1-10)** + quota-based allocation + RRF fusion |
+| **Spec-Client Mapping** | Documentation context only | **Direct function mapping** — link Geth functions to specific spec sections |
+| **Architecture** | Single LLM pass with multi-judge voting | **Multi-agent system** — specialized Query Coordinator, Retrieval Orchestrator, Auditor Agent |
+| **Reranking** | None | **Cross-encoder** (MS-MARCO) for precision boost [7] |
+| **Distance Handling** | First-match wins | **Minimum distance tracking** — keeps best score across queries |
+
+### Key Differentiators
+
+1. **Semantic Code Understanding**: Tree-sitter AST parsing ensures we never split mid-function, producing semantically coherent chunks that lead to better embeddings and more accurate retrieval. This is the same approach used by Cursor, Windsurf, Aider, and GitHub Copilot [12].
+
+2. **Balanced Context Retrieval**: Our dual-query + RRF fusion approach ensures audits include both "what the spec says" AND "how the client implements it" — critical for compliance checking rather than just vulnerability detection.
+
+3. **Intelligent Query Prioritization**: Not all compliance queries are equal. Our importance scoring (8-10 for security-critical, 1-4 for general context) allocates retrieval quota proportionally, ensuring critical areas get thorough coverage.
+
+4. **Explainable Traceability**: Direct spec-to-client function mapping provides clear audit trails with file paths, line numbers, and code snippets — making findings actionable for reviewers.
+
+5. **Research-Backed Design**: Every major design choice is backed by peer-reviewed research (14 citations), not just empirical tuning.
+
+---
+
+## 12. Quality Benchmarks Compliance
+
+This section details how our proposal addresses each quality benchmark from the requirements.
+
+### Technical Viability
+
+| Requirement | How We Address It |
+|-------------|-------------------|
+| Effective approach | Multi-agent RAG with proven techniques: RRF fusion [1], tree-sitter chunking [12-14], cross-encoder reranking [7] |
+| Research backing | 14 academic references from top venues (SIGIR, arXiv) |
+| Industry validation | Tree-sitter used by Cursor, Copilot, Aider; RRF used in production search systems |
+
+### Scalability & Maintenance
+
+| Requirement | How We Address It |
+|-------------|-------------------|
+| Frequent spec changes | Continuous parsing pipeline with incremental updates (Phase 1) |
+| Multiple client codebases | Modular parser design — add new clients by implementing language grammar (113+ tree-sitter grammars available) |
+| Large-scale audits | Batch processing mode, configurable chunk sizes, async retrieval, structured JSON output |
+| Future expansion | Section 9 details clear path for Prysm, Lighthouse, Nethermind, Besu, Lodestar, Nimbus |
+
+### Security & Reliability
+
+| Requirement | How We Address It |
+|-------------|-------------------|
+| Safe data handling | All processing local (no external API calls for sensitive code), ChromaDB stores embeddings only |
+| Minimize false positives | Cross-encoder reranking improves precision; Phase 6 dedicated to FP rate analysis; prompt tuning based on evaluation |
+| Minimize false negatives | Dual-query ensures both spec and client perspectives; per-query grouping prevents exclusion of compliance areas; importance scoring prioritizes critical checks |
+| Reproducibility | Deterministic chunking via AST; configurable parameters; version-controlled prompts |
+
+### Team Capacity
+
+| Requirement | How We Address It |
+|-------------|-------------------|
+| LLM expertise | Diego Flores: MSc CS (AI), 3+ years AI R&D, RAG architecture lead |
+| Blockchain experience | Gian Marco Alarcon: 4+ years (Ethereum, Starknet, ICP, Stacks) |
+| Proven delivery | Published tools: scaffold-stylus, icp-coder, stacks-builder |
+| Collaboration | Phased timeline with EF checkpoints (Phase 0 kickoff, Phase 6 evaluation review) |
+
+---
+
+## 13. References
 
 ### Retrieval & Fusion
 1. G. V. Cormack, C. L. Clarke, and S. Buettcher, "Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods," SIGIR '09, 2009.

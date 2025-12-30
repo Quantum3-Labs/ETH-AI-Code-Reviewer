@@ -35,6 +35,20 @@ This system helps reduce manual effort in auditing Ethereum client code against 
 - Scores queries 1-10 based on relevance and complexity
 - Higher-importance queries receive more retrieval quota
 
+## Comparison with Existing Solutions
+
+Our approach differs from existing tools like [ECR](https://github.com/protocol-security/ethereum-code-reviewer):
+
+| Aspect | ECR | Our Approach |
+|--------|-----|--------------|
+| Code Chunking | Text-based | AST-based (tree-sitter) |
+| Retrieval | Single collection | Dual-collection (spec + client) |
+| Query Strategy | Direct LLM | Dual-query + importance scoring |
+| Ranking | Basic similarity | RRF fusion + quota allocation |
+| Spec Mapping | Doc lookup | Direct function mapping |
+
+See [UPDATED_PROPOSAL.md](./UPDATED_PROPOSAL.md) for detailed comparison.
+
 ## Installation
 
 ```bash
@@ -56,6 +70,7 @@ Run the Jupyter notebook:
 ```bash
 jupyter notebook multiagentrag-4-ethereum.ipynb
 ```
+kaggle link: [https://www.kaggle.com/code/whymelabs/multiagentrag-4-ethereum](https://www.kaggle.com/code/whymelabs/multiagentrag-4-ethereum)
 
 ## Configuration
 
