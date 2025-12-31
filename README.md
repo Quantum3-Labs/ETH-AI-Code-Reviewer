@@ -49,6 +49,22 @@ Our approach differs from existing tools like [ECR](https://github.com/protocol-
 
 See [UPDATED_PROPOSAL.md](./UPDATED_PROPOSAL.md) for detailed comparison.
 
+## Why RAG-First? (Enhancement Roadmap)
+
+We use a **phased approach** with RAG as the core delivery:
+
+| Phase | Approach | What It Optimizes | Status |
+|-------|----------|-------------------|--------|
+| **Phase 1** | RAG | Knowledge retrieval (specs, code) | **Core Delivery** |
+| **Phase 2** | ACE | Instructions/playbooks (audit strategies) | Future Enhancement |
+| **Phase 3** | Fine-tuning | Model weights | If needed |
+
+**Why RAG first?** Specs change frequently — re-index in minutes vs re-train in weeks. Every finding cites source documents (explainability).
+
+**Phase 2 (ACE):** After baseline is validated, we can add Agentic Context Engineering — an evolving "Ethereum Audit Playbook" that improves with each audit cycle (+10.6% on agent benchmarks). Requires 50-100 audited PRs for feedback.
+
+**Phase 3 (Fine-tuning):** Only if RAG+ACE insufficient. SFT only (no CPT needed). See proposal for costs: $10K-31K initial (includes 3x buffer for iteration) + $1.5K-6K/month hosting.
+
 ## Installation
 
 ```bash

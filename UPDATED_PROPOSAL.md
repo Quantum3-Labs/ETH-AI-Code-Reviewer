@@ -218,7 +218,305 @@ After initial delivery with Geth, the system can be extended to additional clien
 
 ---
 
-## 10. Team
+## 10. Why RAG-First Approach
+
+Our initial delivery uses **Retrieval-Augmented Generation (RAG)** rather than fine-tuning:
+
+| Factor | RAG Approach | Fine-tuning Approach |
+|--------|--------------|---------------------|
+| **Data requirements** | Works with existing specs/code | Requires 100M+ tokens curated dataset |
+| **Compute cost** | Inference-only ($1-10/audit) | Training ($1K-15K+ for large models) |
+| **Iteration speed** | Update index in minutes | Re-train in days/weeks |
+| **Spec changes** | Re-index affected files | Re-train or risk drift |
+| **Explainability** | Citations to source docs | Black-box decisions |
+| **Model flexibility** | Swap models freely | Locked to fine-tuned model |
+
+Modern frontier LLMs (GPT-4, Claude, Llama 3, DeepSeek, GPT-OSS) already possess strong code understanding and reasoning capabilities. RAG leverages these abilities while providing domain-specific context at inference time.
+
+### What RAG Provides
+
+RAG answers: **"What information does the model need?"**
+
+For Ethereum code review, the model needs:
+- Specification text (what the code *should* do)
+- Client implementation (what the code *actually* does)
+- EIP details, test cases, historical context
+
+RAG excels here because:
+- Specs change frequently — re-index in minutes vs re-train in weeks
+- Traceability — every finding cites source documents
+- No training data curation needed — works with existing specs/code
+
+### Optimization Approaches Comparison
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                        LLM Inference Pipeline                           │
+│                                                                         │
+│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐              │
+│  │   CONTEXT    │ +  │    INPUT     │ →  │    MODEL     │ → Output     │
+│  │  (prompts,   │    │  (PR code,   │    │  (weights)   │              │
+│  │  playbooks)  │    │  retrieved   │    │              │              │
+│  │              │    │  docs)       │    │              │              │
+│  └──────────────┘    └──────────────┘    └──────────────┘              │
+│        ↑                   ↑                    ↑                       │
+│    Phase 2:            Phase 1:            Phase 3:                     │
+│      ACE                 RAG              Fine-tuning                   │
+│   (if needed)        (core delivery)       (if needed)                  │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+| Phase | Approach | What It Optimizes | Status |
+|-------|----------|-------------------|--------|
+| **Phase 1** | RAG | Retrieved knowledge (specs, code) | **Core Delivery** |
+| **Phase 2** | ACE | Instructions/playbooks (audit strategies) | Future Enhancement |
+| **Phase 3** | Fine-tuning | Model weights | If RAG+ACE insufficient |
+
+---
+
+## 11. Future Enhancements
+
+After delivering the core RAG system, we propose two potential enhancement phases based on evaluation results.
+
+### Phase 2: ACE Integration (Agentic Context Engineering)
+
+**When to implement:** After baseline RAG system is validated and running in production.
+
+**What is ACE?** A novel approach from Stanford [15] that optimizes the *instructions/playbooks* rather than model weights. ACE answers: **"How should the model reason about the retrieved information?"**
+
+Even with perfect retrieval, the model needs guidance on:
+- What patterns indicate spec violations?
+- How to prioritize security-critical vs cosmetic issues?
+- What makes a good audit finding (evidence, severity, remediation)?
+
+**How ACE Works:**
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    ACE Playbook Evolution                        │
+│                                                                  │
+│  Initial Playbook:                                               │
+│  • Generic code review heuristics                                │
+│  • Basic EIP compliance checks                                   │
+│                                                                  │
+│  After 100 PRs (Generation + Reflection + Curation):             │
+│  • "EIP-1559 base fee changes often miss edge case X"            │
+│  • "SELFDESTRUCT PRs require checking Y and Z"                   │
+│  • "False positive pattern: don't flag A when B is present"      │
+│  • Accumulated exploit narratives with detection strategies      │
+│                                                                  │
+│  Result: Playbook improves with each audit cycle                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**ACE Benefits (from Stanford research [15]):**
+- +10.6% improvement on agent benchmarks
+- +8.6% improvement on domain-specific tasks
+- Prevents "context collapse" (iterative rewriting eroding details)
+- No weight updates — purely context optimization
+- Works with smaller open-source models
+
+**Data Requirements for ACE:**
+
+| Data Type | Size | Source | Purpose |
+|-----------|------|--------|---------|
+| Initial Playbook | ~10-20 pages | Manual curation | Baseline audit heuristics |
+| Audit Feedback | 50-100 PRs | Phase 1 production | Reflection signals |
+| Exploit Narratives | 20-50 cases | Public CVEs, audits | Negative pattern examples |
+| EIP Compliance Rules | All active EIPs | ethereum/EIPs repo | Structured checklists |
+
+**How We Build the ACE Playbook:**
+
+1. **Initial Playbook (Week 1-2):**
+   - Curate generic code review heuristics from security best practices
+   - Extract EIP compliance checklists from specifications
+   - Document known vulnerability patterns (reentrancy, overflow, etc.)
+
+2. **Production Feedback Collection (Ongoing):**
+   - Log all audit findings from Phase 1 RAG system
+   - Track human reviewer corrections (false positives/negatives)
+   - Record which retrieved snippets led to correct findings
+
+3. **ACE Cycle Implementation (Week 3-6):**
+   - **Generator**: Create new audit strategies from feedback patterns
+   - **Reflector**: Evaluate strategy effectiveness on held-out PRs
+   - **Curator**: Organize and deduplicate accumulated knowledge
+
+**Implementation Requirements:**
+
+| Item | Estimate | Notes |
+|------|----------|-------|
+| Development time | 4-6 weeks | After Phase 1 baseline |
+| Additional compute | Minimal | Context optimization only, no GPU training |
+| Data needed | 50-100 audited PRs | From Phase 1 production use |
+| Labor | 1 engineer | Part-time integration work |
+
+**Effort Estimate:**
+- Initial playbook curation: 40-60 hours (manual)
+- ACE framework integration: 80-120 hours (engineering)
+- Evaluation and tuning: 40-60 hours
+- **Total: ~160-240 hours (~4-6 weeks at 50% capacity)**
+
+**Decision Criteria for Phase 2:**
+- Baseline RAG precision < 85%
+- Recurring false positive patterns identified
+- EF requests improved reasoning capabilities
+- Sufficient production feedback collected (50+ PRs reviewed)
+
+---
+
+### Phase 3: Fine-tuning Roadmap
+
+**When to implement:** If RAG + ACE is insufficient for audit-grade accuracy, or EF explicitly requires a specialized model.
+
+### Prerequisites for Fine-tuning
+
+**1. Dataset Requirements**
+
+**Why SFT is Sufficient (No CPT Needed):**
+- Modern LLMs already have Ethereum/blockchain knowledge from pre-training
+- We're teaching **audit behavior**, not new domain knowledge
+- RAG provides specific spec/code context at inference time
+- CPT is expensive ($6K-15K) and risks catastrophic forgetting
+
+| Dataset Type | Size | Purpose | Required? |
+|--------------|------|---------|-----------|
+| SFT (Supervised Fine-tuning) | ~50K-100K examples | Task-specific audit behavior | **Yes** |
+| Continued Pre-training | ~1B+ tokens | Deep domain knowledge | **No** |
+
+**Dataset Composition for Audit-Grade Behavior (SFT):**
+- **Positive signals**: Correct implementations, passing tests, compliant code
+- **Negative signals** (critical): Exploit narratives, vulnerability findings, failing tests, patch diffs
+- **Spec-code pairs**: Matched specification text ↔ implementation code
+- **Audit reports**: Historical security audit findings with remediation
+
+**2. Benchmark Requirements**
+
+A custom Ethereum Protocol Compliance Benchmark must be created to:
+- Measure performance on spec compliance detection
+- Evaluate false positive/negative rates
+- Ensure no catastrophic forgetting of general capabilities
+- Compare fine-tuned vs base model performance
+
+**Benchmark Categories:**
+
+| Category | Examples |
+|----------|----------|
+| EIP Compliance | Detect EIP-1559 base fee calculation errors |
+| Security Vulnerabilities | Identify reentrancy, overflow, gas issues |
+| Spec Drift | Flag implementations diverging from spec |
+| Edge Cases | Boundary conditions, rare state transitions |
+
+### Model Candidates
+
+| Model | Parameters | License | Fine-tuning Feasibility |
+|-------|------------|---------|------------------------|
+| **GPT-OSS-120B** | 117B total (5.1B active) | Apache 2.0 | MoE; runs on single 80GB GPU; near o4-mini performance |
+| **DeepSeek V3** | 671B (37B active) | Open | MoE; needs ~700GB VRAM (FP8); use distilled variants for fine-tuning |
+| **Llama 4** | TBD (70B-400B expected) | Open | Meta's next-gen; strong code capabilities |
+| **Qwen3-72B** | 72B | Apache 2.0 | Dense model; 2x A100 80GB for QLoRA, 4x for full fine-tune |
+| **Qwen3-235B-A22B** | 235B (22B active) | Apache 2.0 | MoE variant; efficient inference |
+| **GLM-4** | 9B-130B | Open | Good code performance; various sizes |
+
+**Recommended First Choice: GPT-OSS-120B or Qwen3-72B**
+- GPT-OSS-120B: Best efficiency (single 80GB GPU), Apache 2.0, near-frontier reasoning
+- Qwen3-72B: Strong dense model, excellent for fine-tuning, Apache 2.0
+
+### Infrastructure Requirements
+
+**Training Infrastructure (2025 Cloud Pricing):**
+
+| Configuration | Hardware | Hourly Cost | Notes |
+|--------------|----------|-------------|-------|
+| **QLoRA 70B** | 1x A100 80GB | $1.35-2.00/hr | ~46GB VRAM needed |
+| **LoRA 70B** | 2x A100 80GB | $2.70-4.00/hr | Recommended for quality |
+| **Full SFT 70B** | 4x H100 80GB | $8-12/hr | 4x faster than A100 |
+| **GPT-OSS-120B (MoE)** | 1x H100 80GB | $2-3/hr | Efficient MoE architecture |
+
+*Pricing sources: [Hyperstack](https://www.hyperstack.cloud) A100 $1.35/hr, H100 $2.12/hr; [Lambda](https://lambda.ai) A100 $1.57/hr, H100 $2.99/hr*
+
+**Estimated Training Costs (SFT only):**
+
+| Scenario | Hardware | Duration | Single Run | With Buffer (3x) |
+|----------|----------|----------|------------|------------------|
+| QLoRA 70B (10K samples) | 1x A100 80GB | 8-12 hours | $15-25 | $50-75 |
+| LoRA 70B (50K samples) | 2x A100 80GB | 24-48 hours | $65-200 | $200-600 |
+| LoRA 70B (100K samples) | 4x H100 80GB | 6-12 hours | $50-140 | $150-420 |
+| Full SFT 70B (100K samples) | 8x H100 80GB | 24-48 hours | $400-1,200 | $1,200-3,600 |
+
+**Why 3x Buffer?**
+- Hyperparameter tuning (learning rate, batch size, LoRA rank)
+- Dataset iteration (rebalancing positive/negative signals)
+- Multiple evaluation runs
+- Unexpected failures or restarts
+
+**Inference/Hosting Infrastructure:**
+
+| Model | Hardware | Monthly Cost (24/7) |
+|-------|----------|---------------------|
+| GPT-OSS-120B | 1x H100 80GB | $1,500-2,200 |
+| Qwen3-72B (INT4) | 1x A100 80GB | $1,000-1,500 |
+| Qwen3-72B (FP16) | 2x A100 80GB | $2,000-3,000 |
+| 70B (FP16, high traffic) | 4x A100 80GB | $4,000-6,000 |
+
+*Bare-metal rentals typically 30-50% cheaper than on-demand cloud for steady workloads.*
+
+### Fine-tuning Decision Framework
+
+```
+┌────────────────────────────────────────────────────────────┐
+│                    Evaluation Phase 6                      │
+│                                                            │
+│  RAG + ACE Performance:                                    │
+│  ├─ Precision ≥ 85%, Recall ≥ 80% → Stay with RAG+ACE      │
+│  ├─ Precision 70-85% → Try ACE playbook refinement         │
+│  └─ Precision < 70% → Proceed to fine-tuning               │
+│                                                            │
+│  Fine-tuning triggers:                                     │
+│  • Consistent false negatives on security-critical issues  │
+│  • Inability to follow complex multi-step spec logic       │
+│  • EF explicitly requests specialized model                │
+└────────────────────────────────────────────────────────────┘
+```
+
+### Implementation Timeline (If Approved)
+
+| Phase | Duration | Activities |
+|-------|----------|------------|
+| Dataset Curation | 4-6 weeks | Collect specs, exploits, audits; create negative signals |
+| Benchmark Creation | 2-3 weeks | Design test suite; establish baselines |
+| LoRA Fine-tuning | 1-2 weeks | Initial experiments on Qwen3-72B |
+| Evaluation | 1-2 weeks | Compare against RAG baseline |
+| Full SFT (if needed) | 2-4 weeks | Scale up training |
+| Deployment | 1-2 weeks | Set up inference infrastructure |
+
+**Total: 11-19 weeks additional** (after initial RAG delivery)
+
+### Cost Summary (SFT Only, With Buffer)
+
+| Item | Low Estimate | High Estimate | Notes |
+|------|--------------|---------------|-------|
+| Dataset curation (labor) | $5,000 | $15,000 | 50K-100K examples, may need iteration |
+| Benchmark creation (labor) | $3,000 | $10,000 | Test suite + baselines + refinement |
+| Training compute (LoRA, 3x buffer) | $200 | $600 | Recommended approach |
+| Training compute (Full SFT, 3x buffer) | $1,200 | $3,600 | If LoRA insufficient |
+| Evaluation & debugging | $500 | $1,500 | Inference runs, analysis |
+| **Total Initial Investment** | **$9,900** | **$30,700** | |
+
+*Note: Buffer accounts for hyperparameter tuning, dataset iteration, and multiple training runs. Actual costs may be lower if first attempts succeed.*
+
+**Monthly Operating Costs:**
+
+| Scenario | Cost | Hardware |
+|----------|------|----------|
+| GPT-OSS-120B (recommended) | $1,500-2,200 | 1x H100 80GB |
+| Qwen3-72B quantized | $1,000-1,500 | 1x A100 80GB |
+| High-availability setup | $3,000-6,000 | 2-4x A100 80GB |
+
+*Note: Costs based on Dec 2025 cloud pricing. EF-provided infrastructure would reduce compute costs significantly. Bare-metal rentals offer 30-50% savings for steady workloads.*
+
+---
+
+## 12. Team
 
 **Quantum3Labs** - AI/LLM solutions for blockchain ecosystems
 
@@ -238,7 +536,7 @@ After initial delivery with Geth, the system can be extended to additional clien
 
 ---
 
-## 11. Comparison with Existing Solutions
+## 13. Comparison with Existing Solutions
 
 Our approach differs from existing tools like the [Ethereum Code Reviewer (ECR)](https://github.com/protocol-security/ethereum-code-reviewer) in several key architectural decisions:
 
@@ -267,7 +565,7 @@ Our approach differs from existing tools like the [Ethereum Code Reviewer (ECR)]
 
 ---
 
-## 12. Quality Benchmarks Compliance
+## 14. Quality Benchmarks Compliance
 
 This section details how our proposal addresses each quality benchmark from the requirements.
 
@@ -308,7 +606,7 @@ This section details how our proposal addresses each quality benchmark from the 
 
 ---
 
-## 13. References
+## 15. References
 
 ### Retrieval & Fusion
 1. G. V. Cormack, C. L. Clarke, and S. Buettcher, "Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods," SIGIR '09, 2009.
@@ -335,3 +633,6 @@ This section details how our proposal addresses each quality benchmark from the 
 12. Sweep AI, "Chunking 2M+ files a day for Code Search," https://docs.sweep.dev/blogs/chunking-2m-files, 2023. (Adopted by LlamaIndex, Cursor, Aider)
 13. Y. Zhang et al., "cAST: Enhancing Code RAG with Structural Chunking via AST," arXiv:2506.15655, 2025. (+4.3 Recall@5, +5.6 Pass@1)
 14. Tree-sitter, "An incremental parsing system for programming tools," https://tree-sitter.github.io/, 2024. (113+ language grammars)
+
+### Context Engineering
+15. S. Kambhampati et al., "Agentic Context Engineering: Evolving Contexts for Self-Improving Language Models," arXiv:2510.04618, 2025. (+10.6% agent benchmarks, +8.6% domain tasks)
